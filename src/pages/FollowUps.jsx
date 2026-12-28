@@ -66,6 +66,8 @@ const FollowUps = ({
   const [search, setSearch] = useState("");
 
   const [showForm, setShowForm] = useState(false);
+  const [showReopenConfirm, setShowReopenConfirm] = useState(false);
+  const [historyStudent, setHistoryStudent] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
 
   const [followUpDate, setFollowUpDate] = useState(todayKey());
@@ -107,12 +109,43 @@ const FollowUps = ({
       });
   }, [enquiries]);
 
-  // Summary counts
+  // Show one current row per student. All older conversations remain available
+  // through the student's History dialog.
+  const latestFollowUps = useMemo(() => {
+    const latestByStudent = new Map();
+
+    allFollowUps.forEach((item) => {
+      const key = item.studentId;
+      const current = latestByStudent.get(key);
+      const itemTime =
+        new Date(item.createdAt || item.followUpDate || 0).getTime() || 0;
+      const currentTime = current
+        ? new Date(current.createdAt || current.followUpDate || 0).getTime() ||
+          0
+        : -1;
+
+      if (!current || itemTime >= currentTime) {
+        latestByStudent.set(key, item);
+      }
+    });
+
+    return [...latestByStudent.values()].sort((a, b) => {
+      const aDate = dateKey(
+        a.nextFollowUpDate || a.followUpDate || a.createdAt,
+      );
+      const bDate = dateKey(
+        b.nextFollowUpDate || b.followUpDate || b.createdAt,
+      );
+      return bDate.localeCompare(aDate);
+    });
+  }, [allFollowUps]);
+
+  // Summary counts reflect each student's latest follow-up, not every historic conversation.
   const counts = useMemo(() => {
-    const pending = allFollowUps.filter((item) => item.status === "Pending");
+    const pending = latestFollowUps.filter((item) => item.status === "Pending");
 
     return {
-      All: allFollowUps.length,
+      All: latestFollowUps.length,
 
       Today: pending.filter((item) => dateKey(item.nextFollowUpDate) === today)
         .length,
@@ -129,16 +162,16 @@ const FollowUps = ({
 
       Pending: pending.length,
 
-      Completed: allFollowUps.filter((item) => item.status === "Completed")
+      Completed: latestFollowUps.filter((item) => item.status === "Completed")
         .length,
 
-      Cancelled: allFollowUps.filter((item) => item.status === "Cancelled")
+      Cancelled: latestFollowUps.filter((item) => item.status === "Cancelled")
         .length,
     };
-  }, [allFollowUps, today]);
+  }, [latestFollowUps, today]);
 
-  // Search and filtering
-  const visibleFollowUps = allFollowUps.filter((item) => {
+  // Search and filtering apply to the one current row per student.
+  const visibleFollowUps = latestFollowUps.filter((item) => {
     const next = dateKey(item.nextFollowUpDate);
 
     const matchesFilter =
@@ -183,8 +216,41 @@ const FollowUps = ({
     setError("");
   };
 
-  // Save follow-up
-  const handleSubmit = async (event) => {
+  // Save follow-up after any required confirmation.
+  const saveFollowUp = async (scheduleNextFollowUp = true) => {
+    if (saving) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+    setShowReopenConfirm(false);
+
+    try {
+      await onAddFollowUp({
+        studentId: selectedStudentId,
+        employeeId: currentEmployee.id,
+        followUpDate,
+        followUpDetails: details.trim(),
+        // Choosing "No" saves this conversation without reopening/scheduling.
+        nextFollowUpDate: scheduleNextFollowUp ? nextFollowUpDate : "",
+      });
+
+      resetForm();
+      setShowForm(false);
+      setNotice("Follow-up saved successfully.");
+
+      window.setTimeout(() => setNotice(""), 3500);
+    } catch (err) {
+      setError(
+        err.message || "Unable to save this follow-up. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Validate the form and ask before reopening a completed student's follow-up.
+  const handleSubmit = (event) => {
     event.preventDefault();
 
     if (saving) return;
@@ -206,31 +272,22 @@ const FollowUps = ({
       return;
     }
 
-    setSaving(true);
+    const latestStudentFollowUp = allFollowUps
+      .filter((item) => item.studentId === selectedStudentId)
+      .sort((a, b) => {
+        const aTime = new Date(a.createdAt || a.followUpDate || 0).getTime();
+        const bTime = new Date(b.createdAt || b.followUpDate || 0).getTime();
+        return bTime - aTime;
+      })[0];
+
     setError("");
-    setNotice("");
 
-    try {
-      await onAddFollowUp({
-        studentId: selectedStudentId,
-        employeeId: currentEmployee.id,
-        followUpDate,
-        followUpDetails: details.trim(),
-        nextFollowUpDate,
-      });
-
-      resetForm();
-      setShowForm(false);
-      setNotice("Follow-up saved successfully.");
-
-      window.setTimeout(() => setNotice(""), 3500);
-    } catch (err) {
-      setError(
-        err.message || "Unable to save this follow-up. Please try again.",
-      );
-    } finally {
-      setSaving(false);
+    if (nextFollowUpDate && latestStudentFollowUp?.status === "Completed") {
+      setShowReopenConfirm(true);
+      return;
     }
+
+    saveFollowUp(true);
   };
 
   // Update follow-up status
@@ -257,14 +314,8 @@ const FollowUps = ({
   return (
     <div className={styles.page}>
       {/* Page heading */}
-      <div className={styles.heading}>
-        <div>
-          <h2>Follow-up Management</h2>
-          <p>
-            Track student conversations and keep the next follow-up on schedule.
-          </p>
-        </div>
-
+      {/* Page actions */}
+      <div className={styles.pageActions}>
         <button
           className={styles.primaryButton}
           onClick={() => {
@@ -272,7 +323,7 @@ const FollowUps = ({
             setShowForm(true);
           }}
         >
-          + Add Follow-up
+          <span>+</span> Add Follow-up
         </button>
       </div>
 
@@ -283,7 +334,7 @@ const FollowUps = ({
       {/* Summary cards */}
       <div className={styles.summaryGrid}>
         {[
-          { label: "Total Follow-ups", value: counts.All, key: "All" },
+          { label: "Students with Follow-ups", value: counts.All, key: "All" },
           { label: "Due Today", value: counts.Today, key: "Today" },
           { label: "Upcoming", value: counts.Upcoming, key: "Upcoming" },
           { label: "Overdue", value: counts.Overdue, key: "Overdue" },
@@ -307,7 +358,10 @@ const FollowUps = ({
         <div className={styles.listHeader}>
           <div>
             <h3>Follow-up Records</h3>
-            <p>Previous conversations are retained as separate records.</p>
+            <p>
+              One current entry per student. Open History to view all previous
+              conversations.
+            </p>
           </div>
 
           <input
@@ -363,7 +417,7 @@ const FollowUps = ({
                   <th>HANDLED BY</th>
                   <th>NEXT FOLLOW-UP</th>
                   <th>STATUS</th>
-                  <th>ACTIONS</th>
+                  <th>HISTORY / ACTIONS</th>
                 </tr>
               </thead>
 
@@ -426,35 +480,59 @@ const FollowUps = ({
                       </td>
 
                       <td>
-                        {item.status === "Pending" ? (
-                          <div className={styles.actionButtons}>
-                            <button
-                              type="button"
-                              className={styles.completeButton}
-                              disabled={updatingId === item.followUpId}
-                              onClick={() =>
-                                handleStatusChange(item, "Completed")
-                              }
-                            >
-                              {updatingId === item.followUpId
-                                ? "Updating..."
-                                : "Complete"}
-                            </button>
+                        <div className={styles.actionButtons}>
+                          {item.status === "Pending" ? (
+                            <>
+                              <button
+                                type="button"
+                                className={styles.completeButton}
+                                disabled={updatingId === item.followUpId}
+                                onClick={() =>
+                                  handleStatusChange(item, "Completed")
+                                }
+                              >
+                                {updatingId === item.followUpId
+                                  ? "Updating..."
+                                  : "Complete"}
+                              </button>
 
-                            <button
-                              type="button"
-                              className={styles.cancelFollowUpButton}
-                              disabled={updatingId === item.followUpId}
-                              onClick={() =>
-                                handleStatusChange(item, "Cancelled")
-                              }
+                              <button
+                                type="button"
+                                className={styles.cancelFollowUpButton}
+                                disabled={updatingId === item.followUpId}
+                                onClick={() =>
+                                  handleStatusChange(item, "Cancelled")
+                                }
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : null}
+                          <button
+                            type="button"
+                            className={styles.historyButton}
+                            onClick={() => setHistoryStudent(item)}
+                            aria-label={`View follow-up history for ${item.studentName || item.studentId}`}
+                            title="View history"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="17"
+                              height="17"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                              focusable="false"
                             >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
+                              <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+                              <path d="M3 3v5h5" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -464,6 +542,92 @@ const FollowUps = ({
           </div>
         )}
       </section>
+
+      {/* Complete follow-up history for the selected student */}
+      {historyStudent && (
+        <div
+          className={styles.modalBackdrop}
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setHistoryStudent(null);
+          }}
+        >
+          <section
+            className={styles.historyModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="followup-history-title"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id="followup-history-title">Follow-up History</h3>
+                <p>
+                  {historyStudent.studentName} · {historyStudent.studentId}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.closeButton}
+                onClick={() => setHistoryStudent(null)}
+                aria-label="Close history"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={styles.historyList}>
+              {allFollowUps
+                .filter((entry) => entry.studentId === historyStudent.studentId)
+                .sort((a, b) => {
+                  const aTime =
+                    new Date(a.createdAt || a.followUpDate || 0).getTime() || 0;
+                  const bTime =
+                    new Date(b.createdAt || b.followUpDate || 0).getTime() || 0;
+                  return aTime - bTime;
+                })
+                .map((entry, index) => (
+                  <article
+                    className={styles.historyEntry}
+                    key={entry.followUpId || `${entry.studentId}-${index}`}
+                  >
+                    <div className={styles.historyEntryTop}>
+                      <strong>Conversation {index + 1}</strong>
+                      <span
+                        className={`${styles.statusBadge} ${
+                          entry.status === "Pending"
+                            ? styles.pendingStatus
+                            : entry.status === "Completed"
+                              ? styles.completedStatus
+                              : styles.cancelledStatus
+                        }`}
+                      >
+                        {entry.status}
+                      </span>
+                    </div>
+                    <div className={styles.historyMeta}>
+                      <span>
+                        Conversation date:{" "}
+                        <strong>
+                          {formatDate(entry.followUpDate || entry.createdAt)}
+                        </strong>
+                      </span>
+                      <span>
+                        Handled by: <strong>{entry.employeeName || "—"}</strong>
+                      </span>
+                      <span>
+                        Next follow-up:{" "}
+                        <strong>{formatDate(entry.nextFollowUpDate)}</strong>
+                      </span>
+                    </div>
+                    <p className={styles.historyDetails}>
+                      {entry.followUpDetails || "No conversation details."}
+                    </p>
+                  </article>
+                ))}
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Add Follow-up modal */}
       {showForm && (
@@ -581,6 +745,56 @@ const FollowUps = ({
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+
+      {/* Confirm reopening a completed student's follow-up */}
+      {showReopenConfirm && (
+        <div
+          className={styles.modalBackdrop}
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !saving) {
+              setShowReopenConfirm(false);
+            }
+          }}
+        >
+          <section
+            className={styles.confirmationModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reopen-followup-title"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id="reopen-followup-title">Reopen follow-up?</h3>
+                <p>
+                  This student's previous follow-up is marked as Completed. A
+                  new follow-up date has been scheduled. Do you want to reopen
+                  the follow-up status as Pending?
+                </p>
+              </div>
+            </div>
+
+            <div className={styles.confirmationActions}>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={() => saveFollowUp(false)}
+                disabled={saving}
+              >
+                {saving ? "Saving..." : "No"}
+              </button>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => saveFollowUp(true)}
+                disabled={saving}
+              >
+                {saving ? "Saving..." : "Yes, reopen"}
+              </button>
+            </div>
           </section>
         </div>
       )}

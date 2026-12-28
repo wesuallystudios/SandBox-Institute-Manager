@@ -119,6 +119,30 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
 
   return (
     <div className={styles.dashboardContent}>
+      {/* DASHBOARD INTRODUCTION */}
+
+      <section className={styles.dashboardIntro}>
+        <div>
+          <span className={styles.introEyebrow}>OVERVIEW</span>
+
+          <h2>Your admissions at a glance.</h2>
+
+          <p>
+            Monitor enquiries, track follow-ups and keep your admission
+            activities organised.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className={styles.primaryAction}
+          onClick={() => onQuickAction?.("addEnquiry")}
+        >
+          <span>＋</span>
+          Add New Enquiry
+        </button>
+      </section>
+
       {/* OVERVIEW CARDS */}
 
       <section className={styles.statsGrid}>
@@ -139,21 +163,6 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
             />
           </div>
         ))}
-      </section>
-
-      {/* WELCOME BANNER */}
-
-      <section className={styles.welcomeBanner}>
-        <span>ADMISSIONS OVERVIEW</span>
-
-        <h2>Welcome to your admission workspace.</h2>
-
-        <p>
-          Manage student enquiries, track follow-ups and monitor admissions from
-          one place.
-        </p>
-
-        <div className={styles.bannerDecoration}>S.</div>
       </section>
 
       {/* ENQUIRY ANALYTICS */}
@@ -211,6 +220,14 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
             <h3>Follow-up Overview</h3>
             <p>Track your team's follow-up activity.</p>
           </div>
+
+          <button
+            type="button"
+            className={styles.viewAllButton}
+            onClick={() => onNavigate?.("Follow-ups")}
+          >
+            View all <span>→</span>
+          </button>
         </div>
 
         <div className={styles.followUpGrid}>
@@ -293,10 +310,12 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
             onClick={() => onQuickAction?.("addEnquiry")}
           >
             <span className={styles.quickActionIcon}>＋</span>
+
             <div>
               <strong>Add New Enquiry</strong>
               <p>Register a new student enquiry.</p>
             </div>
+
             <span className={styles.quickActionArrow}>→</span>
           </button>
 
@@ -306,10 +325,12 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
             onClick={() => onQuickAction?.("viewEnquiries")}
           >
             <span className={styles.quickActionIcon}>▤</span>
+
             <div>
               <strong>View All Enquiries</strong>
               <p>Browse and manage student enquiries.</p>
             </div>
+
             <span className={styles.quickActionArrow}>→</span>
           </button>
 
@@ -319,10 +340,12 @@ const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
             onClick={() => onQuickAction?.("addFollowUp")}
           >
             <span className={styles.quickActionIcon}>↻</span>
+
             <div>
               <strong>Add Follow-up</strong>
               <p>Record a student conversation.</p>
             </div>
+
             <span className={styles.quickActionArrow}>→</span>
           </button>
         </div>

@@ -269,20 +269,22 @@ const Enquiries = ({
         </div>
       )}
 
-      <div className={styles.pageHeading}>
-        <div>
-          <h2>All Enquiries</h2>
-          <p>Manage and track all student enquiries.</p>
+      <div className={styles.pageActions}>
+        <div className={styles.pageHint}>
+          <span className={styles.pageHintDot} />
+          Manage your student enquiries
         </div>
 
         <button
+          type="button"
           className={styles.addButton}
           onClick={() => {
             setEditingEnquiry(null);
             setShowForm(true);
           }}
         >
-          + Add New Enquiry
+          <span className={styles.addIcon}>＋</span>
+          Add New Enquiry
         </button>
       </div>
 

@@ -8,17 +8,22 @@ const Header = ({
   onLogout,
   loggedInAdmin,
 }) => {
-  const currentDate = new Date().toLocaleDateString("en-US", {
+  const currentDate = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
     month: "long",
     day: "numeric",
     year: "numeric",
   });
 
-  const initials = currentEmployee.name
-    .split(" ")
-    .map((word) => word[0])
-    .join("");
+  const initials = currentEmployee?.name
+    ? currentEmployee.name
+        .split(" ")
+        .filter(Boolean)
+        .map((word) => word[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "EM";
 
   const adminInitials = loggedInAdmin?.username
     ? loggedInAdmin.username.slice(0, 2).toUpperCase()
@@ -26,8 +31,9 @@ const Header = ({
 
   return (
     <header className={styles.dashboardHeader}>
-      <div>
-        <p className={styles.headerDate}>{currentDate.toUpperCase()}</p>
+      {/* PAGE INFORMATION */}
+      <div className={styles.headerInfo}>
+        <p className={styles.headerDate}>{currentDate}</p>
 
         <h1>{activePage}</h1>
 
@@ -36,27 +42,29 @@ const Header = ({
         </p>
       </div>
 
+      {/* HEADER ACTIONS */}
       <div className={styles.headerActions}>
-        <button className={styles.notificationBtn} aria-label="Notifications">
-          ♧
-        </button>
-
+        {/* EMPLOYEE SELECTOR */}
         <div className={styles.employeeSelector}>
-          <span>Working as</span>
+          <div className={styles.employeeDetails}>
+            <label htmlFor="employee-select">Working as</label>
 
-          <select
-            value={currentEmployee.id}
-            onChange={(e) => onEmployeeChange(e.target.value)}
-            aria-label="Select employee"
-          >
-            {employees.map((employee) => (
-              <option key={employee.id} value={employee.id}>
-                {employee.name}
-              </option>
-            ))}
-          </select>
+            <select
+              id="employee-select"
+              value={currentEmployee?.id || ""}
+              onChange={(e) => onEmployeeChange(e.target.value)}
+              aria-label="Select employee"
+            >
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
+        {/* ADMIN IDENTITY */}
         <div className={styles.adminIdentity}>
           <div className={styles.adminAvatar}>{adminInitials}</div>
 
@@ -66,14 +74,26 @@ const Header = ({
           </div>
         </div>
 
-        <div className={styles.userAvatar}>{initials}</div>
-
+        {/* LOGOUT ICON */}
         <button
+          type="button"
           className={styles.logoutButton}
           onClick={onLogout}
           title="Logout"
+          aria-label="Logout"
         >
-          Logout
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M10 17l5-5-5-5" />
+            <path d="M15 12H3" />
+            <path d="M12 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+          </svg>
         </button>
       </div>
     </header>
