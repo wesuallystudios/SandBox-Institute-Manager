@@ -6,6 +6,8 @@ require("dotenv").config({
   path: path.join(__dirname, ".env"),
 });
 
+const courseRoutes = require("./routes/courseRoutes");
+
 const enquiryRoutes = require("./routes/enquiryRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const followUpRoutes = require("./routes/followUpRoutes");
@@ -42,6 +44,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/enquiries", authenticateToken, enquiryRoutes);
 app.use("/api/payments", authenticateToken, paymentRoutes);
 app.use("/api/follow-ups", authenticateToken, followUpRoutes);
+app.use("/api/courses", authenticateToken, courseRoutes);
 
 // START SERVER
 app.listen(PORT, () => {

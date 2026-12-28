@@ -23,6 +23,10 @@
   justify-content: center;
   margin-bottom: 28px;
 }
+.logo img {
+  width: 60px;
+  height: 54px;
+}
 
 .logo span {
   width: 54px;

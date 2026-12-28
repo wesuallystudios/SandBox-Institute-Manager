@@ -174,3 +174,26 @@ export async function updateFollowUpStatus(followUpId, status, employeeId) {
     }),
   });
 }
+
+// ==========================================
+// COURSE MANAGEMENT
+// ==========================================
+
+export async function getCourses() {
+  const result = await request("/courses");
+  return result.courses;
+}
+
+export async function createCourse(data) {
+  return request("/courses", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateCourse(courseId, data) {
+  return request(`/courses/${encodeURIComponent(courseId)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}

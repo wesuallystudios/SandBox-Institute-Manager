@@ -4,6 +4,7 @@ import {
   updateEnquiry,
   deleteEnquiry,
   getAllData,
+  getCourses,
 } from "../services/api";
 import { normalizeData } from "../utils/normalizeData";
 
@@ -37,6 +38,9 @@ const Enquiries = ({
   const [notification, setNotification] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const [courses, setCourses] = useState([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+
   // Apply dashboard filter when opening the page
   useEffect(() => {
     setStatusFilter(initialStatusFilter || "All Statuses");
@@ -50,6 +54,23 @@ const Enquiries = ({
       setShowForm(true);
     }
   }, [openAddForm]);
+
+  useEffect(() => {
+    const loadCourses = async () => {
+      try {
+        setCoursesLoading(true);
+
+        const data = await getCourses();
+        setCourses(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error("Failed to load courses:", error);
+      } finally {
+        setCoursesLoading(false);
+      }
+    };
+
+    loadCourses();
+  }, []);
 
   // NOTIFICATION
   const showNotification = (type, title, message) => {
@@ -304,10 +325,14 @@ const Enquiries = ({
           value={courseFilter}
           onChange={(e) => setCourseFilter(e.target.value)}
         >
-          <option>All Courses</option>
-          <option>Graphic Design</option>
-          <option>VFX</option>
-          <option>Motion Graphics</option>
+          <option value="All Courses">All Courses</option>
+
+          {courses.map((course) => (
+            <option key={course.courseId} value={course.courseName}>
+              {course.courseName}
+              {!course.isActive ? " (Inactive)" : ""}
+            </option>
+          ))}
         </select>
 
         <select
@@ -343,6 +368,8 @@ const Enquiries = ({
           onClose={closeForm}
           onSubmit={handleSaveEnquiry}
           initialData={editingEnquiry}
+          courses={courses}
+          coursesLoading={coursesLoading}
         />
       )}
 

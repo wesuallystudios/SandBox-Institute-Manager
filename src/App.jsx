@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
+import Settings from "./pages/Settings";
 
 import Login from "./components/Login";
 import {
@@ -484,7 +485,7 @@ function App() {
         element={<div>Admissions page coming soon.</div>}
       />
 
-      <Route path="/settings" element={<div>Settings page coming soon.</div>} />
+      <Route path="/settings" element={<Settings />} />
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

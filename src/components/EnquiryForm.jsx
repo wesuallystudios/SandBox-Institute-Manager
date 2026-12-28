@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./EnquiryForm.module.css";
 
 const initialForm = {
@@ -12,13 +12,17 @@ const initialForm = {
   remarks: "",
 };
 
-const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
+const EnquiryForm = ({
+  onClose,
+  onSubmit,
+  initialData,
+  courses = [],
+  coursesLoading = false,
+}) => {
   const [formData, setFormData] = useState(initialForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Prevent multiple submissions before React re-renders
   const submissionLock = useRef(false);
-
   const isEditing = Boolean(initialData);
 
   useEffect(() => {
@@ -33,6 +37,42 @@ const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
     }
   }, [initialData]);
 
+  // Active courses plus the existing course when editing
+  const availableCourses = useMemo(() => {
+    const activeCourses = courses.filter((course) => course.isActive);
+
+    if (isEditing && initialData?.course) {
+      const existingCourse = courses.find(
+        (course) => course.courseName === initialData.course,
+      );
+
+      if (
+        existingCourse &&
+        !existingCourse.isActive &&
+        !activeCourses.some(
+          (course) => course.courseName === existingCourse.courseName,
+        )
+      ) {
+        return [...activeCourses, existingCourse];
+      }
+
+      // Preserve an existing course even if it is no longer
+      // present in the Courses sheet.
+      if (!existingCourse) {
+        return [
+          ...activeCourses,
+          {
+            courseId: `existing-${initialData.course}`,
+            courseName: initialData.course,
+            isActive: false,
+          },
+        ];
+      }
+    }
+
+    return activeCourses;
+  }, [courses, isEditing, initialData]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -45,7 +85,6 @@ const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Ignore repeated submissions
     if (submissionLock.current) return;
 
     submissionLock.current = true;
@@ -70,14 +109,8 @@ const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
   };
 
   return (
-    <div
-      className={styles.overlay}
-      onMouseDown={handleClose}
-    >
-      <div
-        className={styles.modal}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+    <div className={styles.overlay} onMouseDown={handleClose}>
+      <div className={styles.modal} onMouseDown={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
           <div>
             <h2>{isEditing ? "Edit Enquiry" : "New Enquiry"}</h2>
@@ -167,13 +200,26 @@ const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
                 value={formData.course}
                 onChange={handleChange}
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || coursesLoading}
               >
-                <option value="">Select course</option>
-                <option value="Graphic Design">Graphic Design</option>
-                <option value="VFX">VFX</option>
-                <option value="Motion Graphics">Motion Graphics</option>
+                <option value="">
+                  {coursesLoading ? "Loading courses..." : "Select course"}
+                </option>
+
+                {availableCourses.map((course) => (
+                  <option key={course.courseId} value={course.courseName}>
+                    {course.courseName}
+                    {!course.isActive ? " (Inactive)" : ""}
+                  </option>
+                ))}
               </select>
+
+              {!coursesLoading && availableCourses.length === 0 && (
+                <small>
+                  No active courses available. Add or activate a course in
+                  Settings.
+                </small>
+              )}
             </div>
 
             <div className={styles.formGroup}>
@@ -232,7 +278,7 @@ const EnquiryForm = ({ onClose, onSubmit, initialData }) => {
             <button
               type="submit"
               className={styles.submitBtn}
-              disabled={isSubmitting}
+              disabled={isSubmitting || coursesLoading}
             >
               {isSubmitting
                 ? "Saving..."
