@@ -32,7 +32,8 @@ const Login = ({ onLogin }) => {
     <div className={styles.loginPage}>
       <div className={styles.loginCard}>
         <div className={styles.logo}>
-          <span>SM</span>
+          {/* <span>SM</span> */}
+          <img src="sandbox-mark.png" alt="sandbox-mark.png" />
         </div>
 
         <div className={styles.heading}>

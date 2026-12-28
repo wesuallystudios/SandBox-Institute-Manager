@@ -134,13 +134,15 @@
 }
 
 .historyTop strong {
-  font-size: 13px;
-  color: #30394c;
+  font-size: 15px;
+  font-weight: 650;
+  color: #1f2937;
 }
 
 .historyTop span {
-  font-size: 11px;
-  color: #929bad;
+  font-size: 13px;
+  font-weight: 500;
+  color: #596579;
 }
 
 .changeDetails {
